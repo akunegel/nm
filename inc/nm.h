@@ -37,8 +37,5 @@ bool	parse_elf32(void *map, size_t size, char *file);
 bool	parse_elf64(void *map, size_t size, char *file);
 bool	extract_and_print_64(const void *map, size_t size, char *file, const Elf64_Ehdr *ehdr, const Elf64_Shdr *shdr);
 bool	extract_and_print_32(const void *map, size_t size, char *file, const Elf32_Ehdr	*ehdr, const Elf32_Shdr *shdr);
-size_t	count_files(char **argv, int argc);
-char	**get_files(int argc, char **argv, size_t c_files, char ***files);
-char	*get_flags(int argc, char **argv);
 
 #endif
