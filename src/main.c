@@ -11,6 +11,7 @@ int	main(int argc, char **argv) {
 		}
 	} else {
 		for (int i = 1; i < argc; i++) {
+		    printf("\n%s:\n", argv[i]);
 			if (nm(argv[i]) == false) {
 				errors++;
 			}

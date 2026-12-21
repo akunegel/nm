@@ -1,4 +1,5 @@
 #include "../inc/nm.h"
+#include <inttypes.h>
 
 static int	cmp_symbols(const void *a, const void *b) {
 	const t_sym	*sa = (const t_sym *)a;
@@ -30,7 +31,7 @@ static void	print_syms(t_sym *syms, size_t count, bool is_64) {
 			if (is_undef)
 				printf("                 %c %s\n", syms[i].type_char, syms[i].name);
 			else
-				printf("%016lx %c %s\n", syms[i].value, syms[i].type_char, syms[i].name);
+			    printf("%016" PRIx64 " %c %s\n", syms[i].value, syms[i].type_char, syms[i].name);
 		} else {
 			if (is_undef)
 				printf("         %c %s\n", syms[i].type_char, syms[i].name);
@@ -123,7 +124,7 @@ static char	get_sym_type_64(const Elf64_Sym *sym, const Elf64_Shdr *shdr, uint16
 static bool	process_symbols_32(const void *map, const char *file, const Elf32_Ehdr *ehdr, const Elf32_Shdr *shdr, const Elf32_Shdr	*sym_shdr, const Elf32_Shdr	*str_shdr) {
 	const Elf32_Sym	*raw_syms = (const Elf32_Sym *)((const char *)map + sym_shdr->sh_offset);
 	const char		*strtab = (const char *)map + str_shdr->sh_offset;
-	size_t			total = sym_shdr->sh_size / sizeof(Elf64_Sym);
+	size_t			total = sym_shdr->sh_size / sizeof(Elf32_Sym);
 	t_sym			*syms;
 	size_t			count = 0;
 
@@ -132,7 +133,7 @@ static bool	process_symbols_32(const void *map, const char *file, const Elf32_Eh
 		return false;
 
 	for (size_t i = 1; i < total; i++) {
-		uint8_t st_type = ELF64_ST_TYPE(raw_syms[i].st_info);
+		uint8_t st_type = ELF32_ST_TYPE(raw_syms[i].st_info);
 		if (st_type == STT_FILE || st_type == STT_SECTION)
 			continue;
 		if (raw_syms[i].st_name >= str_shdr->sh_size) {

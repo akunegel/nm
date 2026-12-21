@@ -31,6 +31,12 @@ typedef struct s_sym {
 	char		type_char;
 }				t_sym;
 
+typedef struct s_opts {
+    bool    p_flag;
+    bool    r_flag;
+    char    **args;
+}               t_opts;
+
 bool	nm(char *file);
 bool	parse_file(char *file);
 bool	parse_elf32(void *map, size_t size, char *file);
