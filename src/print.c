@@ -4,19 +4,16 @@
 static int	cmp_symbols(const void *a, const void *b) {
 	const t_sym	*sa = (const t_sym *)a;
 	const t_sym	*sb = (const t_sym *)b;
-	int			res;
 
-	res = strcoll(sa->name, sb->name);
-	if (res != 0)
-		return res;
-	res = strcmp(sa->name, sb->name);
-	if (res != 0)
-		return res;
-	if (sa->value != sb->value)
-		return (sa->value < sb->value) ? -1 : 1;
-	if (sa->type_char != sb->type_char)
-		return (sa->type_char < sb->type_char) ? -1 : 1;
-	return 0;
+	if (sb->name == NULL)
+		return sa->name != NULL;
+	if (sa->name == NULL)
+		return -1;
+	if (*sb->name == '\0')
+		return *sa->name != '\0';
+	if (*sa->name == '\0')
+		return -1;
+	return strcoll(sa->name, sb->name);
 }
 
 static void	print_syms(t_sym *syms, size_t count, bool is_64) {
@@ -41,44 +38,53 @@ static void	print_syms(t_sym *syms, size_t count, bool is_64) {
 	}
 }
 
+static char	classify_section(uint32_t sh_type, uint64_t sh_flags) {
+	bool	has_contents = (sh_type != SHT_NOBITS);
+
+	if (sh_flags & SHF_EXECINSTR)
+		return 't';
+	if (has_contents && (sh_flags & SHF_ALLOC)) {
+		if (!(sh_flags & SHF_WRITE))
+			return 'r';
+		return 'd';
+	}
+	if (!has_contents)
+		return 'b';
+	if (!(sh_flags & SHF_WRITE))
+		return 'n';
+	return '?';
+}
+
 static char	get_sym_type_32(const Elf32_Sym *sym, const Elf32_Shdr *shdr, uint16_t shnum) {
 	uint8_t	bind = ELF32_ST_BIND(sym->st_info);
 	uint8_t	type = ELF32_ST_TYPE(sym->st_info);
 	char	c;
 
-	if (bind == STB_GNU_UNIQUE)
-		return 'u';
-	if (bind == STB_WEAK) {
-		if (type == STT_OBJECT)
-			return (sym->st_shndx == SHN_UNDEF) ? 'v' : 'V';
-		return (sym->st_shndx == SHN_UNDEF) ? 'w' : 'W';
-	}
-	if (sym->st_shndx == SHN_UNDEF)
-		return 'U';
-	if (sym->st_shndx == SHN_ABS)
-		return (bind == STB_LOCAL) ? 'a' : 'A';
 	if (sym->st_shndx == SHN_COMMON)
 		return 'C';
+	if (sym->st_shndx == SHN_UNDEF) {
+		if (bind == STB_WEAK)
+			return (type == STT_OBJECT || type == STT_COMMON) ? 'v' : 'w';
+		return 'U';
+	}
+	if (type == STT_GNU_IFUNC)
+		return 'i';
+	if (bind == STB_GNU_UNIQUE)
+		return 'u';
+	if (bind == STB_WEAK)
+		return (type == STT_OBJECT || type == STT_COMMON) ? 'V' : 'W';
+	if (bind != STB_LOCAL && bind != STB_GLOBAL)
+		return '?';
+	if (sym->st_shndx == SHN_ABS)
+		return (bind == STB_LOCAL) ? 'a' : 'A';
 	if (sym->st_shndx >= shnum)
 		return '?';
 
 	const Elf32_Shdr *sec = &shdr[sym->st_shndx];
-	if (sec->sh_type == SHT_NOBITS && (sec->sh_flags & SHF_ALLOC))
-		c = 'B';
-	else if (sec->sh_flags & SHF_EXECINSTR)
-		c = 'T';
-	else if ((sec->sh_flags & SHF_ALLOC) && !(sec->sh_flags & SHF_WRITE))
-		c = 'R';
-	else if (sec->sh_flags & SHF_ALLOC)
-		c = 'D';
-	else if (sec->sh_type == SHT_PROGBITS || sec->sh_type == SHT_NOTE)
-		c = 'N';
-	else
-		c = '?';
-
-	if (bind == STB_LOCAL && c != '?')
-		c = (char)(c + 32);
-	return c;
+	c = classify_section(sec->sh_type, sec->sh_flags);
+	if (bind == STB_LOCAL || c == '?')
+		return c;
+	return (char)(c - 32);
 }
 
 static char	get_sym_type_64(const Elf64_Sym *sym, const Elf64_Shdr *shdr, uint16_t shnum) {
@@ -86,39 +92,31 @@ static char	get_sym_type_64(const Elf64_Sym *sym, const Elf64_Shdr *shdr, uint16
 	uint8_t	type = ELF64_ST_TYPE(sym->st_info);
 	char	c;
 
-	if (bind == STB_GNU_UNIQUE)
-		return 'u';
-	if (bind == STB_WEAK) {
-		if (type == STT_OBJECT)
-			return (sym->st_shndx == SHN_UNDEF) ? 'v' : 'V';
-		return (sym->st_shndx == SHN_UNDEF) ? 'w' : 'W';
-	}
-	if (sym->st_shndx == SHN_UNDEF)
-		return 'U';
-	if (sym->st_shndx == SHN_ABS)
-		return (bind == STB_LOCAL) ? 'a' : 'A';
 	if (sym->st_shndx == SHN_COMMON)
 		return 'C';
+	if (sym->st_shndx == SHN_UNDEF) {
+		if (bind == STB_WEAK)
+			return (type == STT_OBJECT || type == STT_COMMON) ? 'v' : 'w';
+		return 'U';
+	}
+	if (type == STT_GNU_IFUNC)
+		return 'i';
+	if (bind == STB_GNU_UNIQUE)
+		return 'u';
+	if (bind == STB_WEAK)
+		return (type == STT_OBJECT || type == STT_COMMON) ? 'V' : 'W';
+	if (bind != STB_LOCAL && bind != STB_GLOBAL)
+		return '?';
+	if (sym->st_shndx == SHN_ABS)
+		return (bind == STB_LOCAL) ? 'a' : 'A';
 	if (sym->st_shndx >= shnum)
 		return '?';
 
 	const Elf64_Shdr *sec = &shdr[sym->st_shndx];
-	if (sec->sh_type == SHT_NOBITS && (sec->sh_flags & SHF_ALLOC))
-		c = 'B';
-	else if (sec->sh_flags & SHF_EXECINSTR)
-		c = 'T';
-	else if ((sec->sh_flags & SHF_ALLOC) && !(sec->sh_flags & SHF_WRITE))
-		c = 'R';
-	else if (sec->sh_flags & SHF_ALLOC)
-		c = 'D';
-	else if (sec->sh_type == SHT_PROGBITS || sec->sh_type == SHT_NOTE)
-		c = 'N';
-	else
-		c = '?';
-
-	if (bind == STB_LOCAL && c != '?')
-		c = (char)(c + 32);
-	return c;
+	c = classify_section(sec->sh_type, sec->sh_flags);
+	if (bind == STB_LOCAL || c == '?')
+		return c;
+	return (char)(c - 32);
 }
 
 static bool	process_symbols_32(const void *map, const char *file, const Elf32_Ehdr *ehdr, const Elf32_Shdr *shdr, const Elf32_Shdr	*sym_shdr, const Elf32_Shdr	*str_shdr) {
@@ -149,7 +147,10 @@ static bool	process_symbols_32(const void *map, const char *file, const Elf32_Eh
 			return false;
 		}
 		syms[count].name = (char *)name;
-		syms[count].value = raw_syms[i].st_value;
+		if (raw_syms[i].st_shndx == SHN_COMMON)
+			syms[count].value = raw_syms[i].st_size;
+		else
+			syms[count].value = raw_syms[i].st_value;
 		syms[count].info = raw_syms[i].st_info;
 		syms[count].other = raw_syms[i].st_other;
 		syms[count].shndx = raw_syms[i].st_shndx;
@@ -190,7 +191,10 @@ static bool	process_symbols_64(const void *map, const char *file, const Elf64_Eh
 			return false;
 		}
 		syms[count].name = (char *)name;
-		syms[count].value = raw_syms[i].st_value;
+		if (raw_syms[i].st_shndx == SHN_COMMON)
+			syms[count].value = raw_syms[i].st_size;
+		else
+			syms[count].value = raw_syms[i].st_value;
 		syms[count].info = raw_syms[i].st_info;
 		syms[count].other = raw_syms[i].st_other;
 		syms[count].shndx = raw_syms[i].st_shndx;

@@ -68,7 +68,7 @@ bool	nm(char *file) {
 	}
 	if (st.st_size == 0) {
 		close (fd);
-		return true;
+		return false;
 	}
 
 	map = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
