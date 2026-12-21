@@ -2,17 +2,17 @@ CC = gcc
 CFLAGS = -Wall -Wextra -Werror
 SRC = src/main.c src/nm.c src/parse.c src/print.c
 OBJ = $(SRC:.c=.o)
-EXECUTABLE = ft_nm 
+EXECUTABLE = ft_nm
 
 all: $(EXECUTABLE)
 
 $(EXECUTABLE): $(OBJ)
 	@$(CC) $(CFLAGS) $(OBJ) -o $(EXECUTABLE)
-	@echo "push_swap : [OK✓]"
+	@echo "nm : [OK✓]"
 
 
-%.o: %.c 
-	@$(CC) $(CFLAGS) -c $< -o @$
+%.o: %.c
+	@$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
 	@rm -f $(OBJ)
