@@ -1,4 +1,5 @@
 #include "../inc/nm.h"
+#include <inttypes.h>
 
 static int	cmp_symbols(const void *a, const void *b) {
 	const t_sym	*sa = (const t_sym *)a;
@@ -30,7 +31,7 @@ static void	print_syms(t_sym *syms, size_t count, bool is_64) {
 			if (is_undef)
 				printf("                 %c %s\n", syms[i].type_char, syms[i].name);
 			else
-				printf("%016lx %c %s\n", syms[i].value, syms[i].type_char, syms[i].name);
+			    printf("%016" PRIx64 " %c %s\n", syms[i].value, syms[i].type_char, syms[i].name);
 		} else {
 			if (is_undef)
 				printf("         %c %s\n", syms[i].type_char, syms[i].name);
